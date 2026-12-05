@@ -21,12 +21,18 @@ def write_jsonl(path: str | Path, examples: Iterable[dict]) -> None:
 
 def read_jsonl(path: str | Path) -> list[dict]:
     out: list[dict] = []
-    for line_no, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
-        if not raw.strip():
-            continue
-        data = json.loads(raw)
-        errors = validate_example_dict(data)
-        if errors:
-            raise ValueError(f"line {line_no}: " + "; ".join(errors))
-        out.append(data)
+    with Path(path).open(encoding="utf-8") as source:
+        for line_no, raw in enumerate(source, 1):
+            if not raw.strip():
+                continue
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"line {line_no}: {exc.msg}") from exc
+            if not isinstance(data, dict):
+                raise ValueError(f"line {line_no}: expected a JSON object")
+            errors = validate_example_dict(data)
+            if errors:
+                raise ValueError(f"line {line_no}: " + "; ".join(errors))
+            out.append(data)
     return out
